@@ -1,13 +1,19 @@
 """
 Part 2: Extract Transcripts from YouTube Videos
-This script uses the Supadata API to fetch transcripts reliably.
-Unlike the youtube-transcript-api library, Supadata doesn't get blocked by YouTube.
+This script uses youtube-transcript-api (free) as primary,
+and Supadata API (optional) as fallback.
 """
 
 import os
 import time
 import requests
 from dotenv import load_dotenv
+from youtube_transcript_api import YouTubeTranscriptApi
+from youtube_transcript_api._errors import (
+    TranscriptsDisabled,
+    NoTranscriptFound,
+    VideoUnavailable,
+)
 
 # Load the API key from .env file
 load_dotenv()
@@ -17,22 +23,58 @@ SUPADATA_API_KEY = os.getenv("SUPADATA_API_KEY")
 SUPADATA_TRANSCRIPT_URL = "https://api.supadata.ai/v1/transcript"
 
 
+def get_transcript_youtube_api(video_id):
+    """
+    Get transcript using youtube-transcript-api (free).
+    """
+    try:
+        ytt_api = YouTubeTranscriptApi()
+        # retrieve the available transcripts
+        transcript_list = ytt_api.list(video_id)
+        # try to find an english transcript
+        transcript = None
+        try:
+            transcript = transcript_list.find_transcript(['en'])
+        except:
+            pass
+        if not transcript:
+            # get any available transcript
+            for t in transcript_list:
+                transcript = t
+                break
+        if transcript:
+            fetched = transcript.fetch()
+            full_text = " ".join([seg.text for seg in fetched.snippets])
+            return full_text.strip()
+    except (TranscriptsDisabled, NoTranscriptFound, VideoUnavailable) as e:
+        return None
+    except Exception as e:
+        print(f"  ⚠ youtube-transcript-api error: {e}")
+        return None
+    return None
+
+
 def get_transcript(video_id):
     """
-    Get the transcript for a YouTube video using Supadata API.
-
-    How it works:
-    - We send the video URL to Supadata's API
-    - They fetch the transcript (they have infrastructure that doesn't get blocked)
-    - We get back clean text with timestamps
-
-    Returns the full text of everything said in the video, or None if unavailable.
+    Get the transcript for a YouTube video.
+    Tries youtube-transcript-api (free) first, then Supadata API as fallback.
     """
-    # Check if API key is configured
-    if not SUPADATA_API_KEY or SUPADATA_API_KEY == "your_supadata_api_key_here":
-        print("  ⚠ SUPADATA_API_KEY not set in .env file")
-        return None
+    # Try free youtube-transcript-api first
+    transcript = get_transcript_youtube_api(video_id)
+    if transcript:
+        return transcript
 
+    # Fallback to Supadata API if key is configured
+    if SUPADATA_API_KEY and SUPADATA_API_KEY != "your_supadata_api_key_here":
+        return get_transcript_via_supadata(video_id)
+
+    return None
+
+
+def get_transcript_via_supadata(video_id):
+    """
+    Get transcript using Supadata API (fallback when youtube-transcript-api fails).
+    """
     try:
         # Build the YouTube URL from the video ID
         youtube_url = f"https://www.youtube.com/watch?v={video_id}"

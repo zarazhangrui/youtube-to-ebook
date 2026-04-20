@@ -27,6 +27,10 @@ CHANNELS = [
     "@DataDrivenNYC",
     "@NoPriorsPodcast",
     "@DwarkeshPatel",
+    "@老李玩钱",
+    "@Money_or_Life",
+    "@moyutogether",
+    "@bbcnewschinese",
 ]
 
 
