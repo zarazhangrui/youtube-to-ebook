@@ -19,6 +19,57 @@ load_dotenv()
 GMAIL_ADDRESS = os.getenv("GMAIL_ADDRESS")
 GMAIL_APP_PASSWORD = os.getenv("GMAIL_APP_PASSWORD")
 
+# Obsidian vault path - change this to your Obsidian vault path
+OBSIDIAN_VAULT_PATH = os.getenv("OBSIDIAN_VAULT_PATH", "")
+
+
+def save_articles_as_markdown(articles, output_dir=None):
+    """
+    Save articles as individual markdown files.
+    If OBSIDIAN_VAULT_PATH is set, saves there.
+    Otherwise saves to the given output_dir or project directory.
+    """
+    if not articles:
+        return []
+
+    if output_dir is None:
+        if OBSIDIAN_VAULT_PATH:
+            expanded_path = os.path.expanduser(OBSIDIAN_VAULT_PATH)
+            output_dir = os.path.join(expanded_path, "视频总结")
+        else:
+            output_dir = os.path.join(os.path.dirname(__file__), "newsletters")
+
+    os.makedirs(output_dir, exist_ok=True)
+
+    saved_files = []
+    for article in articles:
+        # Create filename from title (sanitize for filesystem)
+        safe_title = "".join(c for c in article['title'] if c.isalnum() or c in (' ', '-', '_')).strip()
+        safe_title = safe_title[:100]  # Limit length
+        filename = f"{safe_title}.md"
+        filepath = os.path.join(output_dir, filename)
+
+        # Add frontmatter for Obsidian
+        frontmatter = f"""---
+title: "{article['title']}"
+channel: "{article['channel']}"
+source: "{article['url']}"
+date: {datetime.now().strftime('%Y-%m-%d')}
+tags: [youtube, newsletter]
+---
+
+"""
+
+        # Write markdown file
+        with open(filepath, 'w', encoding='utf-8') as f:
+            f.write(frontmatter)
+            f.write(article['article'])
+
+        saved_files.append(filepath)
+        print(f"  ✓ Saved: {filename}")
+
+    return saved_files
+
 
 def create_epub(articles):
     """

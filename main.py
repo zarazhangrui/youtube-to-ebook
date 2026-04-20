@@ -7,7 +7,7 @@ Tracks processed videos to avoid sending duplicates.
 from get_videos import main as fetch_videos
 from get_transcripts import get_transcripts_for_videos
 from write_articles import write_articles_for_videos
-from send_email import send_newsletter
+from send_email import send_newsletter, save_articles_as_markdown
 from video_tracker import filter_new_videos, mark_videos_processed, get_processed_count
 
 
@@ -55,14 +55,18 @@ def run():
         print("No articles generated.")
         return
 
-    # Step 4: Send the newsletter via email
-    print("\n📧 STEP 4: Sending newsletter...\n")
-    success = send_newsletter(articles)
+    # Step 4: Save articles as markdown files
+    print("\n📝 STEP 4: Saving as Markdown files...\n")
+    saved_files = save_articles_as_markdown(articles)
+    print(f"\n  ✓ Saved {len(saved_files)} markdown file(s)")
 
-    # Step 5: Mark videos as processed (only if email sent successfully)
-    if success:
-        mark_videos_processed(videos_with_transcripts)
-        print(f"\n  ✓ Marked {len(videos_with_transcripts)} video(s) as processed")
+    # Step 5: (Optional) Send the newsletter via email - skip for now
+    # print("\n📧 STEP 5: Sending newsletter...\n")
+    # success = send_newsletter(articles)
+
+    # Step 6: Mark videos as processed
+    mark_videos_processed(videos_with_transcripts)
+    print(f"  ✓ Marked {len(videos_with_transcripts)} video(s) as processed")
 
     print("\n" + "=" * 60)
     print("  DONE!")

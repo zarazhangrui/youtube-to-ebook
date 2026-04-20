@@ -9,51 +9,70 @@ from dotenv import load_dotenv
 
 # Load your API key
 load_dotenv()
-ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY")
 
-# Create the Claude client
-client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
+# Check if using AIHubMix or direct Anthropic
+ANTHROPIC_BASE_URL = os.getenv("ANTHROPIC_BASE_URL")
+ANTHROPIC_AUTH_TOKEN = os.getenv("ANTHROPIC_AUTH_TOKEN")
+ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-sonnet-4-5")
+
+if ANTHROPIC_BASE_URL and ANTHROPIC_AUTH_TOKEN:
+    # Use AIHubMix
+    client = anthropic.Anthropic(
+        base_url=ANTHROPIC_BASE_URL,
+        api_key=ANTHROPIC_AUTH_TOKEN,
+    )
+    default_model = ANTHROPIC_MODEL
+else:
+    # Use direct Anthropic
+    ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY")
+    client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
+    default_model = "claude-sonnet-4-20250514"
 
 
 def write_article(video):
     """
     Use Claude to transform a video transcript into a magazine-style article.
     """
-    prompt = f"""You are a skilled magazine writer. Transform this YouTube video transcript into a well-written, engaging article.
+    prompt = f"""你是一位资深杂志编辑。请将这段 YouTube 视频字幕改写成一篇优质的中文杂志文章。
 
-VIDEO TITLE: {video['title']}
-CHANNEL: {video['channel']}
-VIDEO URL: {video['url']}
+视频标题: {video['title']}
+频道: {video['channel']}
+视频链接: {video['url']}
 
-VIDEO DESCRIPTION:
+视频描述:
 {video['description']}
 
-TRANSCRIPT:
+字幕内容:
 {video['transcript']}
 
 ---
 
-Remix this YouTube transcript into a magazine article. Guidelines:
-- Use the video title and description to correct any transcription errors, especially names of people, companies, or technical terms. The description often contains the correct spellings.
-- Start with an engaging headline (different from the video title)
-- The audience is a curious individual who is generally smart but not a specialist or expert in the area mentioned in the video
-- Highly engaging and readable. Wherever jargon or obscure references appear, explain them. Extremely well-written; think New Yorker or the Atlantic
-- Capture the key insights, especially contrarian viewpoints, memorable anecdotes, and surprising insights. Preserve key quotes (clean up filler words or transcription errors).
-- There's no fixed length requirement; it depends on the length of the original article as well as the insight density. Make your own judgment. This should be a satisfying long-read.
-- Do NOT include phrases like "In this video" - write it as a standalone article. Assume the reader has not watched the video and has zero context about it. This article is meant to be as a replacement, not complement, for watching the video.
+改写要求：
+- 使用视频标题和描述来纠正字幕中的错误，特别是人名、公司名或技术术语。描述中通常包含正确的拼写
+- 用一个吸引人的标题开头（与原视频标题不同）
+- 目标读者是充满好奇心、聪明但并非该领域专家的普通读者
+- 文章要有吸引力、易读性强。遇到专业术语时要解释清楚。文字水平要对标《新潮周刊》或《三联生活周刊》
+- 提炼关键洞见，特别是反直觉的观点、难忘的轶事和令人惊讶的发现。保留关键引述（清理语气词和字幕错误）
+- 长度不固定，取决于原文长度和信息密度。写得让你自己满意就行，这应该是一篇让人想一口气读完的长文
+- 不要写"在这个视频里"这类话——要写成独立文章，假设读者没看过视频、完全不了解背景。文章是用来替代视频观看的，不是辅助视频的
 
-Format the article in clean markdown."""
+用清晰的 Markdown 格式输出文章。"""
 
     try:
         message = client.messages.create(
-            model="claude-sonnet-4-20250514",
+            model=default_model,
             max_tokens=8000,
             messages=[
                 {"role": "user", "content": prompt}
             ]
         )
 
-        return message.content[0].text
+        # Handle response - could be TextBlock or ThinkingBlock
+        for block in message.content:
+            # Find the first block that has a 'text' attribute (TextBlock)
+            if isinstance(block, anthropic.types.TextBlock):
+                return block.text
+        return None
 
     except Exception as e:
         print(f"  ⚠ Error generating article: {e}")
