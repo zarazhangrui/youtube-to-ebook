@@ -17,3 +17,7 @@ __pycache__/
 
 # Mac files
 .DS_Store
+# pixi environments
+.pixi/*
+!.pixi/config.toml
+data/cache/

@@ -8,6 +8,7 @@ import os
 import requests
 from googleapiclient.discovery import build
 from dotenv import load_dotenv
+from logger_config import logger
 
 # Load your secret API key from the .env file
 load_dotenv()
@@ -109,6 +110,22 @@ def get_latest_video(youtube, uploads_playlist_id, channel_name):
     return None
 
 
+def filter_new_videos(videos):
+    """
+    Filter out videos that have already been processed.
+    Returns only new videos.
+    """
+    new_videos = []
+
+    for video in videos:
+        if is_video_processed(video["video_id"]):
+            logger.info(f"  ⏭ Skipping (already processed): {video['title'][:50]}...")
+        else:
+            new_videos.append(video)
+
+    return new_videos
+
+
 def main():
     """
     Main function - this runs when you execute the script.
@@ -116,19 +133,19 @@ def main():
     # Create a connection to YouTube
     youtube = build("youtube", "v3", developerKey=YOUTUBE_API_KEY)
 
-    print("Fetching latest LONG-FORM videos (skipping Shorts)...\n")
-    print("=" * 60)
+    logger.info("Fetching latest LONG-FORM videos (skipping Shorts)...\n")
+    logger.info("=" * 60)
 
     videos = []
 
     for channel_handle in CHANNELS:
-        print(f"Looking up: {channel_handle}")
+        logger.info(f"Looking up: {channel_handle}")
 
         # Step 1: Get channel info (including uploads playlist)
         channel_info = get_channel_info(youtube, channel_handle)
 
         if channel_info:
-            print(f"  Channel: {channel_info['channel_name']}")
+            logger.info(f"  Channel: {channel_info['channel_name']}")
 
             # Step 2: Get latest video from uploads playlist
             video = get_latest_video(
@@ -139,15 +156,15 @@ def main():
 
             if video:
                 videos.append(video)
-                print(f"  ✓ Found: {video['title']}")
-                print(f"    URL: {video['url']}\n")
+                logger.info(f"  ✓ Found: {video['title']}")
+                logger.info(f"    URL: {video['url']}\n")
             else:
-                print(f"  ✗ No long-form videos found\n")
+                logger.info(f"  ✗ No long-form videos found\n")
         else:
-            print(f"  ✗ Channel not found\n")
+            logger.error(f"  ✗ Channel not found: {channel_handle}\n")
 
-    print("=" * 60)
-    print(f"Found {len(videos)} videos total!")
+    logger.info("=" * 60)
+    logger.info(f"Found {len(videos)} videos total!")
 
     return videos
 

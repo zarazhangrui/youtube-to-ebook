@@ -1,0 +1,20 @@
+[workspace]
+channels = ["conda-forge"]
+name = "youtube-to-ebook"
+platforms = ["osx-arm64"]
+version = "0.1.0"
+
+[tasks]
+
+[dependencies]
+python = ">=3.14.4,<3.15"
+google-api-python-client = ">=2.196.0,<3"
+python-dotenv = ">=1.2.2,<2"
+youtube-transcript-api = ">=1.2.4,<2"
+anthropic = ">=0.102.0,<0.103"
+markdown = ">=3.10.2,<4"
+ebooklib = ">=0.17,<0.18"
+requests = ">=2.34.2,<3"
+streamlit = ">=1.57.0,<2"
+pip = ">=26.1.1,<27"
+tqdm = ">=4.67.3,<5"

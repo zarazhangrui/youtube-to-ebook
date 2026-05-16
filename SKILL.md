@@ -1,6 +1,6 @@
 ---
 name: youtube-to-ebook
-description: Transform YouTube videos into beautifully formatted ebook articles with transcripts
+description: Transform YouTube videos into bilingual (EN/ZH) magazine-style articles, EPUB ebooks, and newsletters. Trigger this skill whenever the user wants to "read" a video, create a digest from channels, generate bilingual transcripts, or build a professional ebook from YouTube content. Use it for tasks like "convert these videos to Kindle format," "write a bilingual summary of this channel," or "set up my daily video newsletter."
 ---
 
 # YouTube to Ebook
@@ -29,6 +29,8 @@ I'll guide you through:
 - Python 3.8+
 - YouTube Data API key (free from Google Cloud Console)
 - Anthropic API key (for Claude)
+- Supadata API key
+- Gmail account with app password for sending newsletters
 
 ## Commands
 
@@ -110,6 +112,21 @@ for video in videos:
 **Problem**: Auto-transcripts misspell names and technical terms.
 
 **Solution**: Include video title and description in Claude's context—these usually have correct spellings.
+
+### Local Model Configuration
+To use a local model (e.g., Ollama/LM Studio):
+1. Ensure your server is running and OpenAI-compatible.
+2. Set `LOCAL_MODEL_URL` and `LOCAL_MODEL_NAME` in `.env`.
+3. If `ANTHROPIC_API_KEY` is empty, the system defaults to local.
+
+### Scheduling
+The **Schedule** tab in the Dashboard generates a macOS `LaunchAgent` (.plist). This automates the pipeline at your preferred time (e.g., every Wednesday at 7 AM).
+
+## ⚠️ Known Issues & Fixes
+
+- **Cloud Blocking**: YouTube often blocks GitHub Actions/AWS IPs. Always run this locally or use Supadata.
+- **Gmail Auth**: Ensure you use an **App Password**, not your main account password.
+- **Bilingual Truncation**: If articles are cut short, increase the `max_tokens` parameter in `write_articles.py`.
 
 ### 6. Cloud Automation Blocked
 **Problem**: GitHub Actions and cloud servers are blocked by YouTube for transcript fetching.

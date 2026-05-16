@@ -10,6 +10,8 @@ import subprocess
 import re
 from datetime import datetime
 from pathlib import Path
+from video_tracker import load_processed_videos, get_processed_count, get_sent_count, update_video_status
+from send_email import send_newsletter
 
 # Paths
 PROJECT_DIR = Path(__file__).parent
@@ -586,7 +588,7 @@ if page == "Generate":
                     # Note: If this fails with ModuleNotFoundError, replace "python3" with your full Python path
                     # Find it by running: which python3
                     result = subprocess.run(
-                        ["python3", str(PROJECT_DIR / "main.py")],
+                        ["pixi", "run", "python", str(PROJECT_DIR / "main.py")],
                         capture_output=True,
                         text=True,
                         cwd=str(PROJECT_DIR),
@@ -616,19 +618,15 @@ if page == "Generate":
 
     col1, col2, col3 = st.columns(3)
 
-    if TRACKER_FILE.exists():
-        with open(TRACKER_FILE) as f:
-            data = json.load(f)
-        video_count = len(data.get("videos", {}))
-    else:
-        video_count = 0
-
+    processed_count = get_processed_count()
+    sent_count = get_sent_count()
     channels = get_channels()
     weekday, hour = get_schedule()
     days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 
     with col1:
-        st.metric("Articles Sent", video_count)
+        st.metric("Total Generated", processed_count)
+        st.caption(f"{sent_count} sent, {processed_count - sent_count} pending")
 
     with col2:
         st.metric("Channels", len(channels))
@@ -721,7 +719,7 @@ elif page == "Channels":
 # ============================================
 elif page == "Writing Style":
     st.markdown("## Writing Style")
-    st.write("Customize how Claude AI writes your articles.")
+    st.write("Customize how the AI writes your articles.")
 
     with open(PROMPT_FILE) as f:
         content = f.read()
@@ -813,12 +811,24 @@ elif page == "Archive":
                     reverse=True
                 )
 
-                st.markdown(f"**{len(videos)} videos processed**")
+                st.markdown(f"**{len(videos)} videos in tracking**")
 
                 for video_id, info in sorted_videos:
-                    with st.expander(f"{info.get('channel', 'Unknown')} — {info.get('title', 'Unknown')[:50]}..."):
-                        st.write(f"**{info.get('title', 'Unknown')}**")
-                        st.caption(f"From {info.get('channel', 'Unknown')}")
+                    status = info.get("status", "sent") # Assume sent if no status for old data
+                    
+                    # Status color and label
+                    if status == "sent":
+                        status_label = "✅ Sent"
+                        status_color = "#5cb85c"
+                    else:
+                        status_label = "⏳ Processed"
+                        status_color = "#d4a855"
+
+                    title_display = f"{info.get('channel', 'Unknown')} — {info.get('title', 'Unknown')[:50]}..."
+                    
+                    with st.expander(f"{status_label} | {title_display}"):
+                        st.markdown(f"### {info.get('title', 'Unknown')}")
+                        st.caption(f"From {info.get('channel', 'Unknown')} | Status: <span style='color:{status_color}'>{status_label}</span>", unsafe_allow_html=True)
 
                         processed = info.get('processed_at', 'Unknown')
                         if processed != 'Unknown':
@@ -827,9 +837,42 @@ elif page == "Archive":
                                 processed = dt.strftime("%B %d, %Y at %I:%M %p")
                             except:
                                 pass
-                        st.caption(f"Processed: {processed}")
-
+                        st.caption(f"Generated on: {processed}")
+                        
                         st.markdown(f"[Watch on YouTube](https://www.youtube.com/watch?v={video_id})")
+
+                        # Send Button for processed but not sent
+                        if status == "processed":
+                            if st.button("🚀 Send Newsletter for this video", key=f"send_{video_id}"):
+                                with st.spinner("Sending..."):
+                                    # Load from cache
+                                    from write_articles import ARTICLE_CACHE_DIR
+                                    path_en = os.path.join(ARTICLE_CACHE_DIR, f"{video_id}_en.md")
+                                    path_zh = os.path.join(ARTICLE_CACHE_DIR, f"{video_id}_zh.md")
+                                    
+                                    if os.path.exists(path_en) and os.path.exists(path_zh):
+                                        with open(path_en, "r", encoding="utf-8") as f:
+                                            article_en = f.read()
+                                        with open(path_zh, "r", encoding="utf-8") as f:
+                                            article_zh = f.read()
+                                            
+                                        article_data = {
+                                            "title": info.get("title"),
+                                            "channel": info.get("channel"),
+                                            "url": f"https://www.youtube.com/watch?v={video_id}",
+                                            "article_en": article_en,
+                                            "article_zh": article_zh
+                                        }
+                                        
+                                        success = send_newsletter([article_data])
+                                        if success:
+                                            update_video_status(video_id, "sent")
+                                            st.success("Sent successfully!")
+                                            st.rerun()
+                                        else:
+                                            st.error("Failed to send email. Check logs.")
+                                    else:
+                                        st.error("Cached articles not found. Try re-generating.")
 
                 st.divider()
 
