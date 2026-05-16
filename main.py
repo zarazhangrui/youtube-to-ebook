@@ -4,6 +4,7 @@ Ties together all the pieces: fetch videos → get transcripts → write article
 Tracks processed videos to avoid sending duplicates.
 """
 
+from logger_config import logger
 from get_videos import main as fetch_videos
 from get_transcripts import get_transcripts_for_videos
 from write_articles import write_articles_for_videos
@@ -15,60 +16,73 @@ def run():
     """
     Run the full newsletter pipeline.
     """
-    print("=" * 60)
-    print("  YOUTUBE NEWSLETTER GENERATOR")
-    print("=" * 60)
-    print(f"  Previously processed: {get_processed_count()} videos")
+    try:
+        logger.info("=" * 60)
+        logger.info("  YOUTUBE NEWSLETTER GENERATOR")
+        logger.info("=" * 60)
+        logger.info(f"  Previously processed: {get_processed_count()} videos")
 
-    # Step 1: Fetch latest videos from your channels
-    print("\n📺 STEP 1: Fetching latest videos...\n")
-    videos = fetch_videos()
+        # Step 1: Fetch latest videos from your channels
+        logger.info("\n📺 STEP 1: Fetching latest videos...\n")
+        videos = fetch_videos()
 
-    if not videos:
-        print("No videos found. Check your channel list.")
-        return
+        if not videos:
+            logger.warning("No videos found. Check your channel list.")
+            return
 
-    # Step 1b: Filter out already-processed videos
-    print("\n🔍 Checking for new videos...\n")
-    new_videos = filter_new_videos(videos)
+        # Step 1b: Filter out already-processed videos
+        logger.info("\n🔍 Checking for new videos...\n")
+        new_videos = filter_new_videos(videos)
 
-    if not new_videos:
-        print("No new videos to process. All videos have been sent before.")
-        print("=" * 60)
-        return
+        if not new_videos:
+            logger.info("No new videos to process. All videos have been sent before.")
+            logger.info("=" * 60)
+            return
 
-    print(f"\n  → {len(new_videos)} new video(s) to process\n")
+        logger.info(f"\n  → {len(new_videos)} new video(s) to process\n")
 
-    # Step 2: Get transcripts for those videos
-    print("\n📝 STEP 2: Extracting transcripts...\n")
-    videos_with_transcripts = get_transcripts_for_videos(new_videos)
+        # Step 2: Get transcripts for those videos
+        # (Logging already handled inside get_transcripts_for_videos)
+        videos_with_transcripts = get_transcripts_for_videos(new_videos)
 
-    if not videos_with_transcripts:
-        print("No transcripts available for any videos.")
-        return
+        if not videos_with_transcripts:
+            logger.warning("No transcripts available for any videos.")
+            return
 
-    # Step 3: Generate articles using Claude AI
-    print("\n✍️ STEP 3: Writing articles with Claude AI...\n")
-    articles = write_articles_for_videos(videos_with_transcripts)
+        # Step 3: Generate articles using AI
+        # (Logging already handled inside write_articles_for_videos)
+        articles = write_articles_for_videos(videos_with_transcripts)
 
-    if not articles:
-        print("No articles generated.")
-        return
+        if not articles:
+            logger.warning("No articles generated.")
+            return
 
-    # Step 4: Send the newsletter via email
-    print("\n📧 STEP 4: Sending newsletter...\n")
-    success = send_newsletter(articles)
+        # Step 3b: Mark videos as processed (article generated)
+        mark_videos_processed(videos_with_transcripts, status="processed")
+        logger.info(f"\n  ✓ Generated and marked {len(videos_with_transcripts)} video(s) as processed")
 
-    # Step 5: Mark videos as processed (only if email sent successfully)
-    if success:
-        mark_videos_processed(videos_with_transcripts)
-        print(f"\n  ✓ Marked {len(videos_with_transcripts)} video(s) as processed")
+        # Step 4: Send the newsletter via email
+        logger.info("\n📧 STEP 4: Sending newsletter...\n")
+        success = send_newsletter(articles)
 
-    print("\n" + "=" * 60)
-    print("  DONE!")
-    print("=" * 60)
+        # Step 5: Mark videos as sent (only if email sent successfully)
+        if success:
+            from video_tracker import mark_videos_sent
+            mark_videos_sent(videos_with_transcripts)
+            logger.info(f"\n  ✓ Sent and marked {len(videos_with_transcripts)} video(s) as sent")
+        else:
+            logger.error("\n  ✗ Failed to send newsletter. Check your GMAIL credentials or SMTP logs.")
+            logger.info("  Articles are saved and marked as 'processed', but not 'sent'. You can send them manually from the dashboard.")
 
-    return articles
+        logger.info("\n" + "=" * 60)
+        logger.info("  DONE!")
+        logger.info("=" * 60)
+
+        return articles
+
+    except Exception as e:
+        logger.critical(f"\n  ‼ FATAL ERROR in pipeline: {e}", exc_info=True)
+        return None
 
 
 if __name__ == "__main__":
